@@ -1,16 +1,14 @@
-// FedAvg.h
 #ifndef FED_AVG_H
 #define FED_AVG_H
 
-#include <vector>
 #include "GCNModel.h"
+#include <vector>
 
 class FedAvg {
 public:
-    void aggregate(
+    std::vector<double> aggregateFlat(
         const std::vector<GCNModel>& peerModels,
-        std::vector<double>& globalW,
-        double& globalBias
+        const std::vector<int>& sampleCounts
     );
 };
 

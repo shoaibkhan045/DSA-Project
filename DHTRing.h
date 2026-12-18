@@ -1,4 +1,3 @@
-// DHTRing.h
 #ifndef DHT_RING_H
 #define DHT_RING_H
 
@@ -12,8 +11,9 @@ private:
     std::vector<int> peerPositions;
 
 public:
-    DHTRing(const std::vector<std::string>& peerList, int size = 100);
+    DHTRing(const std::vector<std::string>& peerList, int size);
     std::string getCoordinatorForKey(const std::string& key);
+    std::string getBackupCoordinatorForKey(const std::string& key);
 };
 
 #endif

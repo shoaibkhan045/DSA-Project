@@ -1,4 +1,3 @@
-// DHTRing.cpp
 #include "DHTRing.h"
 #include "HashUtils.h"
 
@@ -15,32 +14,63 @@ DHTRing::DHTRing(const vector<string>& peerList, int size) {
 }
 
 string DHTRing::getCoordinatorForKey(const string& key) {
-    if (peers.empty()) {
+    if (peers.empty() || ringSize <= 0) {
         return "";
     }
 
     int keyPos = static_cast<int>(fnv1aHash(key) % static_cast<uint32_t>(ringSize));
-    int bestIndex = -1;
-    int bestPos = ringSize + 1;
+
+    int bestIdx = 0;
+    int bestDist = ringSize + 1;
 
     for (size_t i = 0; i < peers.size(); i++) {
-        if (peerPositions[i] >= keyPos && peerPositions[i] < bestPos) {
-            bestPos = peerPositions[i];
-            bestIndex = static_cast<int>(i);
+        int dist = (peerPositions[i] - keyPos + ringSize) % ringSize;
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = static_cast<int>(i);
         }
     }
 
-    // Wrap around the ring if no peer is at or after keyPos
-    if (bestIndex == -1) {
-        bestIndex = 0;
-        bestPos = peerPositions[0];
-        for (size_t i = 1; i < peers.size(); i++) {
-            if (peerPositions[i] < bestPos) {
-                bestPos = peerPositions[i];
-                bestIndex = static_cast<int>(i);
-            }
+    return peers[bestIdx];
+}
+
+string DHTRing::getBackupCoordinatorForKey(const string& key) {
+    if (peers.empty() || ringSize <= 0) {
+        return "";
+    }
+    if (peers.size() == 1) {
+        return peers[0];
+    }
+
+    string primary = getCoordinatorForKey(key);
+    int primaryIdx = 0;
+    for (size_t i = 0; i < peers.size(); i++) {
+        if (peers[i] == primary) {
+            primaryIdx = static_cast<int>(i);
+            break;
         }
     }
 
-    return peers[bestIndex];
+    int primaryPos = peerPositions[primaryIdx];
+    int backupIdx = -1;
+    int bestClockwiseGap = ringSize + 1;
+
+    for (size_t i = 0; i < peers.size(); i++) {
+        if (static_cast<int>(i) == primaryIdx) {
+            continue;
+        }
+
+        // Distance going clockwise from primaryPos to peerPositions[i]
+        int gap = (peerPositions[i] - primaryPos + ringSize) % ringSize;
+        if (gap == 0) {
+            gap = ringSize; // Exact collision slot: place at the far end of the ring
+        }
+
+        if (gap < bestClockwiseGap) {
+            bestClockwiseGap = gap;
+            backupIdx = static_cast<int>(i);
+        }
+    }
+
+    return (backupIdx >= 0) ? peers[backupIdx] : peers[primaryIdx];
 }

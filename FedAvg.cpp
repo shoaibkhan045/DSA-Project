@@ -1,32 +1,44 @@
-// FedAvg.cpp
 #include "FedAvg.h"
 
 using namespace std;
 
-void FedAvg::aggregate(
+vector<double> FedAvg::aggregateFlat(
     const vector<GCNModel>& peerModels,
-    vector<double>& globalW,
-    double& globalBias
+    const vector<int>& sampleCounts
 ) {
     if (peerModels.empty()) {
-        return;
+        return {};
     }
 
     int numPeers = static_cast<int>(peerModels.size());
-    int numFeatures = static_cast<int>(peerModels[0].w.size());
+    vector<double> firstFlat = peerModels[0].getFlatWeights();
+    size_t paramCount = firstFlat.size();
 
-    globalW.assign(numFeatures, 0.0);
-    globalBias = 0.0;
+    vector<double> globalFlat(paramCount, 0.0);
+    double totalWeight = 0.0;
+
+    bool useWeights = (sampleCounts.size() == peerModels.size());
 
     for (int p = 0; p < numPeers; p++) {
-        for (int f = 0; f < numFeatures; f++) {
-            globalW[f] += peerModels[p].w[f];
+        double weight = useWeights ? static_cast<double>(sampleCounts[p]) : 1.0;
+        if (weight <= 0.0) {
+            continue;
         }
-        globalBias += peerModels[p].bias;
+        totalWeight += weight;
+
+        vector<double> peerFlat = peerModels[p].getFlatWeights();
+        for (size_t i = 0; i < paramCount; i++) {
+            globalFlat[i] += weight * peerFlat[i];
+        }
     }
 
-    for (int f = 0; f < numFeatures; f++) {
-        globalW[f] /= static_cast<double>(numPeers);
+    if (totalWeight <= 0.0) {
+        return firstFlat;
     }
-    globalBias /= static_cast<double>(numPeers);
+
+    for (size_t i = 0; i < paramCount; i++) {
+        globalFlat[i] /= totalWeight;
+    }
+
+    return globalFlat;
 }
